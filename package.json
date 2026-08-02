@@ -1,0 +1,26 @@
+{
+  "name": "birthday",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build --webpack",
+    "pages:build": "npm run build && npx @opennextjs/cloudflare build && node -e \"const fs = require('fs'); fs.renameSync('.open-next/worker.js', '.open-next/_worker.js'); fs.cpSync('.open-next/assets', '.open-next', {recursive: true});\"",
+    "start": "next start",
+    "lint": "eslint"
+  },
+  "dependencies": {
+    "@opennextjs/cloudflare": "^1.20.2",
+    "lucide-react": "^1.28.0",
+    "lz-string": "^1.5.0",
+    "next": "16.2.12",
+    "react": "19.2.4",
+    "react-dom": "19.2.4"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4",
+    "eslint": "^9",
+    "eslint-config-next": "16.2.12",
+    "tailwindcss": "^4"
+  }
+}

@@ -1,0 +1,8 @@
+name = "birthday"
+pages_build_output_dir = ".open-next"
+compatibility_date = "2026-07-21"
+compatibility_flags = ["nodejs_compat"]
+
+[vars]
+# Variabel environment yang public ditaruh di sini
+# NEXT_PUBLIC_... = "..."
