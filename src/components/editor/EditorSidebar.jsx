@@ -3,7 +3,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { useActiveElement } from '@/context/ActiveElementContext';
 
-export default function EditorSidebar({ data, onChange }) {
+export default function EditorSidebar({ data, onChange, isMobileSidebarOpen, onCloseSidebar }) {
   const [width, setWidth] = useState(320);
   const [layers, setLayers] = useState([]);
   const [expiry, setExpiry] = useState(1);
@@ -12,6 +12,7 @@ export default function EditorSidebar({ data, onChange }) {
   const { activeElement, setActiveElement } = useActiveElement();
   const isDragging = useRef(false);
 
+  // ... (unchanged functions remain) ...
   const togglePassword = (id, e) => {
     e.stopPropagation();
     setShowPasswordMap(prev => ({ ...prev, [id]: !prev[id] }));
@@ -42,8 +43,18 @@ export default function EditorSidebar({ data, onChange }) {
   };
 
   useEffect(() => {
-    document.documentElement.style.setProperty('--sidebar-width', `${width}px`);
+    const saved = localStorage.getItem('jeki-sidebar-width');
+    if (saved) {
+      setWidth(Number(saved));
+    }
   }, []);
+
+  useEffect(() => {
+    document.documentElement.style.setProperty('--sidebar-width', `${width}px`);
+    if (width !== 320) {
+      localStorage.setItem('jeki-sidebar-width', width);
+    }
+  }, [width]);
 
   const handleMouseDown = (e) => {
     isDragging.current = true;
@@ -58,7 +69,6 @@ export default function EditorSidebar({ data, onChange }) {
       if (newWidth < 250) newWidth = 250;
       if (newWidth > 400) newWidth = 400;
       setWidth(newWidth);
-      document.documentElement.style.setProperty('--sidebar-width', `${newWidth}px`);
     };
 
     const handleMouseUp = () => {
@@ -77,12 +87,28 @@ export default function EditorSidebar({ data, onChange }) {
   }, []);
 
   return (
-    <aside
-      className="bg-surface-container-low dark:bg-surface-container-low fixed left-0 top-16 h-[calc(100vh-64px)] border-r border-on-surface/10 flex flex-col z-40 hidden md:flex"
-      style={{ width: `${width}px` }}
-    >
-      <div className="px-container-padding py-4 shrink-0 border-b border-on-surface/10 flex flex-col">
-        <div className="flex items-center gap-2 w-full group cursor-text" onClick={() => document.getElementById('preset-name-input')?.focus()}>
+    <>
+      {/* Mobile Backdrop */}
+      {isMobileSidebarOpen && (
+        <div 
+          className="md:hidden fixed inset-0 bg-black/20 z-[55] mt-16"
+          onClick={onCloseSidebar}
+        />
+      )}
+      
+      <aside
+        className={`bg-surface-container-low dark:bg-surface-container-low fixed left-0 top-16 h-[calc(100vh-64px)] border-r border-on-surface/10 flex-col z-[60] md:flex w-[75vw] md:w-[var(--sidebar-width,320px)] ${isMobileSidebarOpen ? 'flex' : 'hidden'}`}
+      >
+        <div className="px-container-padding py-4 shrink-0 border-b border-on-surface/10 flex flex-col">
+          {/* Mobile Home Button */}
+          <div className="md:hidden flex items-center mb-4 pb-4 border-b border-on-surface/10">
+            <a href="/" className="flex items-center gap-2 text-primary hover:opacity-70 transition-opacity">
+              <span className="material-symbols-outlined">home</span>
+              <span className="font-label-md font-medium">back to home</span>
+            </a>
+          </div>
+
+          <div className="flex items-center gap-2 w-full group cursor-text" onClick={() => document.getElementById('preset-name-input')?.focus()}>
           <span className="material-symbols-outlined text-[20px] text-primary shrink-0">bookmark_manager</span>
           <div className="border-b border-transparent focus-within:border-primary transition-colors pb-0.5">
             <input
@@ -200,5 +226,6 @@ export default function EditorSidebar({ data, onChange }) {
         onMouseDown={handleMouseDown}
       />
     </aside>
+    </>
   );
 }

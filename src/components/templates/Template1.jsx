@@ -14,6 +14,29 @@ export default function Template1({ data, onChange }) {
         const handleMessage = (e) => {
             if (e.data?.type === 'NAVIGATE_PAGE') {
                 setActivePageSlide(e.data.index);
+            } else if (e.data?.type === 'SIMULATE_TAP') {
+                const { x, y } = e.data;
+                const el = document.elementFromPoint(x, y);
+                if (el) {
+                    const editable = el.closest('[data-editable="true"]');
+                    if (editable) {
+                        if (editable.getAttribute('data-tag') === 'IMAGE' || editable.tagName === 'IMG') {
+                            editable.click();
+                        } else {
+                            editable.focus();
+                            try {
+                                const range = document.createRange();
+                                const sel = window.getSelection();
+                                range.selectNodeContents(editable);
+                                range.collapse(false); // cursor at the end
+                                sel.removeAllRanges();
+                                sel.addRange(range);
+                            } catch (err) { }
+                        }
+                    } else {
+                        el.click(); // for non-editables like buttons/links
+                    }
+                }
             } else if (e.data?.type === 'FOCUS_ELEMENT') {
                 const el = document.querySelector(`[data-name="${e.data.name}"]`);
                 if (el) {
@@ -144,8 +167,8 @@ export default function Template1({ data, onChange }) {
         const handleWheel = (e) => {
             e.preventDefault();
             if (e.ctrlKey || e.metaKey) {
-                // Zoom
-                const zoomDelta = -e.deltaY * 0.2;
+                // Zoom (scaled way down so it doesn't explode when forwarded)
+                const zoomDelta = -e.deltaY * 0.1;
                 window.parent.postMessage({ type: 'ZOOM_CANVAS', delta: zoomDelta }, '*');
             } else {
                 // Pan
@@ -197,19 +220,19 @@ export default function Template1({ data, onChange }) {
                 const isInteractive = e.target.closest('[data-editable="true"], [contenteditable="true"], button, input, textarea, a');
                 if (!isInteractive) {
                     isDragging = true;
-                    lastX = e.touches[0].screenX;
-                    lastY = e.touches[0].screenY;
+                    lastX = e.touches[0].clientX;
+                    lastY = e.touches[0].clientY;
                     document.body.classList.add('is-dragging');
                     window.parent.postMessage({ type: 'CANVAS_DRAG_START' }, '*');
                 }
             } else if (e.touches.length === 2) {
                 isDragging = true;
                 touchPinchDist = Math.hypot(
-                    e.touches[0].screenX - e.touches[1].screenX,
-                    e.touches[0].screenY - e.touches[1].screenY
+                    e.touches[0].clientX - e.touches[1].clientX,
+                    e.touches[0].clientY - e.touches[1].clientY
                 );
-                lastX = (e.touches[0].screenX + e.touches[1].screenX) / 2;
-                lastY = (e.touches[0].screenY + e.touches[1].screenY) / 2;
+                lastX = (e.touches[0].clientX + e.touches[1].clientX) / 2;
+                lastY = (e.touches[0].clientY + e.touches[1].clientY) / 2;
                 document.body.classList.add('is-dragging');
                 window.parent.postMessage({ type: 'CANVAS_DRAG_START' }, '*');
             }
@@ -220,8 +243,8 @@ export default function Template1({ data, onChange }) {
                 e.preventDefault();
             }
             if (e.touches.length === 1 && isDragging) {
-                const currentX = e.touches[0].screenX;
-                const currentY = e.touches[0].screenY;
+                const currentX = e.touches[0].clientX;
+                const currentY = e.touches[0].clientY;
                 const deltaX = currentX - lastX;
                 const deltaY = currentY - lastY;
                 if (deltaX === 0 && deltaY === 0) return;
@@ -230,19 +253,19 @@ export default function Template1({ data, onChange }) {
                 window.parent.postMessage({ type: 'CANVAS_DRAG_MOVE', deltaX, deltaY }, '*');
             } else if (e.touches.length === 2) {
                 const newDist = Math.hypot(
-                    e.touches[0].screenX - e.touches[1].screenX,
-                    e.touches[0].screenY - e.touches[1].screenY
+                    e.touches[0].clientX - e.touches[1].clientX,
+                    e.touches[0].clientY - e.touches[1].clientY
                 );
-                const currentX = (e.touches[0].screenX + e.touches[1].screenX) / 2;
-                const currentY = (e.touches[0].screenY + e.touches[1].screenY) / 2;
+                const currentX = (e.touches[0].clientX + e.touches[1].clientX) / 2;
+                const currentY = (e.touches[0].clientY + e.touches[1].clientY) / 2;
 
-                if (touchPinchDist > 0) {
-                    const deltaDist = newDist - touchPinchDist;
-                    if (Math.abs(deltaDist) > 1) {
-                        window.parent.postMessage({ type: 'ZOOM_CANVAS', delta: deltaDist * 0.2 }, '*');
-                        touchPinchDist = newDist;
-                    }
+                // Ratio-based zoom — proportional, can't explode
+                if (touchPinchDist > 10) {
+                    const ratio = newDist / touchPinchDist;
+                    window.parent.postMessage({ type: 'ZOOM_CANVAS', ratio }, '*');
+                    touchPinchDist = newDist;
                 }
+
                 if (isDragging) {
                     const deltaX = currentX - lastX;
                     const deltaY = currentY - lastY;
